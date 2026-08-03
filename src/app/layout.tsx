@@ -21,23 +21,44 @@ export const metadata: Metadata = {
   authors: [{ name: 'NutriMind' }],
   keywords: ['nutrition', 'meal tracker', 'AI', 'health', 'diet', 'food'],
   manifest: '/manifest.json',
+
+  // ── iOS PWA ───────────────────────────────────────────────────────
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'default',
     title: 'NutriMind',
+    statusBarStyle: 'black-translucent', // hides iOS status bar chrome
+    startupImage: [
+      // iPhone 14 Pro Max
+      { url: '/icons/icon-512x512.svg', media: '(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)' },
+      // iPhone 14 Pro
+      { url: '/icons/icon-512x512.svg', media: '(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)' },
+      // iPhone 14 / 13 / 12
+      { url: '/icons/icon-512x512.svg', media: '(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)' },
+      // iPhone SE
+      { url: '/icons/icon-512x512.svg', media: '(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)' },
+    ],
   },
+
+  // ── Open Graph ───────────────────────────────────────────────────
   openGraph: {
     type: 'website',
     title: 'NutriMind',
     description: 'Your AI-powered meal reminder and nutrition companion.',
     siteName: 'NutriMind',
   },
+
+  // ── Icons ────────────────────────────────────────────────────────
   icons: {
     icon: [
       { url: '/icons/icon-192x192.svg', sizes: '192x192', type: 'image/svg+xml' },
       { url: '/icons/icon-512x512.svg', sizes: '512x512', type: 'image/svg+xml' },
     ],
-    apple: [{ url: '/icons/apple-touch-icon.svg', sizes: '180x180' }],
+    // iOS home screen icon
+    apple: [
+      { url: '/icons/apple-touch-icon.svg', sizes: '180x180', type: 'image/svg+xml' },
+      { url: '/icons/icon-152x152.svg', sizes: '152x152', type: 'image/svg+xml' },
+      { url: '/icons/icon-144x144.svg', sizes: '144x144', type: 'image/svg+xml' },
+    ],
   },
 }
 
@@ -45,16 +66,25 @@ export const viewport: Viewport = {
   themeColor: '#fafaf8',
   width: 'device-width',
   initialScale: 1,
+  minimumScale: 1,
   maximumScale: 5,
+  userScalable: true,
+  // iOS: hides the Safari UI chrome when launched from home screen
+  viewportFit: 'cover',
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* Android Chrome install banner color */}
+        <meta name="mobile-web-app-capable" content="yes" />
+        {/* Microsoft tiles */}
+        <meta name="msapplication-TileColor" content="#eab308" />
+        <meta name="msapplication-TileImage" content="/icons/icon-144x144.svg" />
+        {/* Prevent phone number detection */}
+        <meta name="format-detection" content="telephone=no" />
+      </head>
       <body className={`${nunito.variable} font-sans antialiased`}>
         <PWARegister />
         {children}

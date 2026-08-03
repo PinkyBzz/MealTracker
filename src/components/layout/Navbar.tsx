@@ -53,8 +53,13 @@ export function Navbar({ profile }: NavbarProps) {
       {/* Mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/25 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <nav className="absolute right-0 top-0 bottom-0 w-72 bg-white flex flex-col shadow-2xl">
+          {/* Backdrop fades in */}
+          <div
+            className="absolute inset-0 bg-black/25 backdrop-blur-sm animate-fade-in"
+            onClick={() => setOpen(false)}
+          />
+          {/* Drawer slides in from right */}
+          <nav className="absolute right-0 top-0 bottom-0 w-72 bg-white flex flex-col shadow-2xl animate-drawer-in">
             <div className="h-14 px-4 border-b border-stone-100 flex items-center justify-between">
               <span className="font-extrabold text-stone-900">Menu</span>
               <button onClick={() => setOpen(false)} className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-stone-100" aria-label="Close">

@@ -1,97 +1,116 @@
-// NutriMind Service Worker
-const CACHE_NAME = 'nutrimind-v3'
-const STATIC_ASSETS = [
+// NutriMind Service Worker — PWA v4
+const CACHE = 'nutrimind-v4'
+const OFFLINE_URL = '/'
+
+const PRECACHE = [
   '/',
+  '/dashboard',
   '/manifest.json',
   '/icons/icon-192x192.svg',
   '/icons/icon-512x512.svg',
+  '/icons/apple-touch-icon.svg',
 ]
 
-// Install
+// ── Install ──────────────────────────────────────────────────────────────
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {})
+    caches.open(CACHE).then(cache => {
+      // Pre-cache shell — failures are non-fatal
+      return Promise.allSettled(PRECACHE.map(url => cache.add(url)))
     })
   )
   self.skipWaiting()
 })
 
-// Activate: wipe ALL old caches
+// ── Activate — wipe old caches ────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.map((key) => caches.delete(key)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(k => k !== CACHE).map(k => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
   )
 })
 
-// Fetch: network-first everywhere — never serve stale JS chunks
+// ── Fetch ─────────────────────────────────────────────────────────────────
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url)
+  const { request } = event
+  const url = new URL(request.url)
 
-  // Skip non-GET, API, and Supabase
-  if (
-    event.request.method !== 'GET' ||
-    url.pathname.startsWith('/api/') ||
-    url.hostname.includes('supabase')
-  ) {
-    return
-  }
+  // Only handle same-origin GET
+  if (request.method !== 'GET') return
+  if (url.origin !== self.location.origin) return
 
-  // NEVER cache Next.js JS/CSS chunks — always fetch fresh
-  if (url.pathname.startsWith('/_next/')) {
-    return // let browser handle it normally
-  }
+  // Never cache Next.js dev chunks or API routes
+  if (url.pathname.startsWith('/_next/') ||
+      url.pathname.startsWith('/api/')) return
 
-  // Network-first for navigation
-  if (event.request.mode === 'navigate') {
+  // Navigation requests — network first, fall back to cached shell
+  if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res.ok) caches.open(CACHE_NAME).then((c) => c.put(event.request, res.clone()))
+      fetch(request)
+        .then(res => {
+          // Cache successful page responses
+          if (res.ok) {
+            const clone = res.clone()
+            caches.open(CACHE).then(c => c.put(request, clone))
+          }
           return res
         })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/')))
+        .catch(() =>
+          caches.match(request)
+            .then(cached => cached || caches.match(OFFLINE_URL))
+        )
     )
     return
   }
 
-  // Network-first for icons/images
-  if (url.pathname.startsWith('/icons/') || url.pathname.endsWith('.png') || url.pathname.endsWith('.ico')) {
+  // Static assets (icons, images) — cache first, network fallback
+  if (url.pathname.startsWith('/icons/') ||
+      url.pathname === '/manifest.json' ||
+      url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?)$/)) {
     event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res.ok) caches.open(CACHE_NAME).then((c) => c.put(event.request, res.clone()))
+      caches.match(request).then(cached => {
+        if (cached) return cached
+        return fetch(request).then(res => {
+          if (res.ok) {
+            const clone = res.clone()
+            caches.open(CACHE).then(c => c.put(request, clone))
+          }
           return res
         })
-        .catch(() => caches.match(event.request))
+      })
     )
+    return
   }
 })
 
-// Push notifications
+// ── Push notifications ────────────────────────────────────────────────────
 self.addEventListener('push', (event) => {
   if (!event.data) return
   const data = event.data.json()
   event.waitUntil(
-    self.registration.showNotification(data.title || 'NutriMind', {
-      body: data.body,
+    self.registration.showNotification(data.title || 'NutriMind 🌻', {
+      body: data.body || 'Time to log your meal!',
       icon: '/icons/icon-192x192.svg',
       badge: '/icons/icon-72x72.svg',
-      tag: data.tag || 'nutrimind',
+      tag: data.tag || 'nutrimind-reminder',
+      renotify: true,
       data: { url: data.url || '/dashboard' },
     })
   )
 })
 
+// ── Notification click ────────────────────────────────────────────────────
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url || '/dashboard'
+  const target = event.notification.data?.url || '/dashboard'
   event.waitUntil(
-    clients.matchAll({ type: 'window' }).then((list) => {
-      const c = list.find((w) => w.url.includes(url))
-      return c ? c.focus() : clients.openWindow(url)
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      const existing = list.find(c => c.url.includes(target) && 'focus' in c)
+      if (existing) return existing.focus()
+      return clients.openWindow(target)
     })
   )
 })
